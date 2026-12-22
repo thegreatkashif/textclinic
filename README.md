@@ -21,14 +21,18 @@ choose which changes are appropriate.
 
 ## Installation
 
-Version 0.1.0 is a locally installable preview. From the supplied wheel:
+TextClinic 0.1.0 is available on [PyPI](https://pypi.org/project/textclinic/).
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install ./textclinic-0.1.0-py3-none-any.whl
+python -m pip install textclinic
 textclinic --version
 ```
+
+The same verified wheel and source distribution are available from
+[GitHub releases](https://github.com/thegreatkashif/textclinic/releases/tag/v0.1.0)
+for offline installation.
 
 Windows: use `.venv\Scripts\activate` (Command Prompt) or the appropriate
 PowerShell activation script instead. From the source checkout, run
