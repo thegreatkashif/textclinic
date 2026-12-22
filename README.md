@@ -1,0 +1,134 @@
+# TextClinic
+
+**Find invisible Unicode characters. Clean text without losing its language.**
+
+TextClinic is a dependency-free Python 3.10+ library and command-line tool for
+inspecting and cleaning copied text, exported data, documents and model input.
+It runs locally, with no network calls, telemetry or file rewriting.
+
+## Why?
+
+Text copied from PDFs, web pages and spreadsheets often contains nonbreaking
+spaces, byte-order marks, zero-width spaces, control characters, or mixed line
+endings. These can cause surprising search results, parsing failures or
+unwanted differences. But deleting every invisible character is not a good
+solution: zero-width joiners and non-joiners are essential in many languages
+and emoji sequences.
+
+TextClinic separates **inspection** from **transformation**. It reports
+potentially surprising characters with positions and severity, and lets you
+choose which changes are appropriate.
+
+## Installation
+
+Version 0.1.0 is a locally installable preview. From the supplied wheel:
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install ./textclinic-0.1.0-py3-none-any.whl
+textclinic --version
+```
+
+Windows: use `.venv\Scripts\activate` (Command Prompt) or the appropriate
+PowerShell activation script instead. From the source checkout, run
+`python -m pip install .`.
+
+## Python quick start
+
+```python
+from textclinic import CleanOptions, clean, scan
+
+text = "\ufeffHello\u00a0world\r\nمی\u200cروم 👩\u200d💻"
+
+report = scan(text)
+for finding in report.findings:
+    print(finding.line, finding.column, finding.codepoint, finding.kind)
+
+result = clean(text, CleanOptions(replace_nonbreaking_spaces=True))
+print(result.text)
+print(result.changes)
+
+assert "می\u200cروم" in result.text
+assert "👩\u200d💻" in result.text
+```
+
+`scan()` returns immutable findings with Unicode names, offsets and types.
+The default stores at most 1,000 findings, while counting every match.
+Use `max_findings=None` to store all, or `0` to obtain counts only.
+
+`clean()` returns a new string and a report of changes, never modifies the
+original text. By default it removes an initial run of BOM characters and
+converts CRLF/lone CR to LF. Everything else requires an explicit option.
+
+## CLI
+
+```sh
+textclinic scan input.txt
+textclinic scan --json --fail-on never input.txt
+textclinic clean --report input.txt > cleaned.txt
+textclinic clean --spaces --zero-width-space --nfc input.txt > cleaned.txt
+textclinic clean --check input.txt
+```
+
+Use `-` or omit the file path to read UTF-8 from stdin. Output is UTF-8.
+Scan creates no modified text. Clean outputs text on stdout, and optional
+`--report` outputs machine-readable change counts to stderr. Always redirect
+to a **different** path: the shell can truncate a file before a command runs.
+
+| Clean flag | Operation | Default |
+|---|---|---|
+| `--keep-newlines` | Keep CRLF and lone CR | Normalize to LF |
+| `--keep-bom` | Keep leading BOM | Remove leading run |
+| `--nfc` | Apply canonical Unicode normalization | Off |
+| `--spaces` | Convert U+00A0, U+2007 and U+202F to ordinary spaces | Off |
+| `--zero-width-space` | Remove U+200B | Off |
+| `--controls` | Remove Unicode Cc controls except CR, LF and tab | Off |
+| `--bidi-controls` | Remove listed directional marks/controls | Off |
+| `--trim` | Trim trailing ASCII spaces/tabs at CR/LF or EOF | Off |
+
+Opt-in flags can alter meaningful formatting, especially bidi controls,
+nonbreaking spaces, zero-width spaces and Markdown trailing spaces. Use scan
+first. Do not automatically normalize passwords, identifiers, signed data,
+source code, or values requiring exact byte equality.
+
+### Exit codes
+
+- Scan: 0 when no matching failure threshold is met; 1 when it is; 2 on
+  invalid arguments, invalid UTF-8 or I/O failure. Default threshold is warning.
+- Clean: 0 on success; 2 on error. With `--check`, 1 when cleaning would change
+  the text, 0 otherwise; nothing is written to stdout.
+
+### Positions and detection limits
+
+Offsets are zero-based Python Unicode code point indexes. Line/column are
+one-based positions, not display-cell widths or UTF-8 byte offsets.
+CRLF counts as one newline. Unicode line and paragraph separators are also
+tracked. Matching is deterministic for the running interpreter's Unicode
+database version (included in scan reports).
+
+A finding does **not** prove a security issue. This library does not detect
+all Unicode spoofing, confusables, encoding corruption, or malicious text,
+and is not a sanitizer for HTML, SQL, shell commands, or filenames.
+Replacement characters and borrowed-script joiners are reported or preserved,
+not guessed back into their original form. It handles strings, not PDF/Word
+containers; extract their text with an appropriate parser first.
+
+## Development
+
+```sh
+python -m pip install -e .
+python -m unittest discover -s tests -v
+python -m textclinic --version
+```
+
+The tests cover multilingual scripts and emoji, line positions, finding limits,
+explicit cleanup options, UTF-8 CLI behavior, exit codes and original-file
+preservation. A cross-platform GitHub Actions test matrix is included.
+The first local release was exercised on Linux/Python 3.12; other matrix
+platforms should be verified by CI before claiming support has been tested.
+
+## License
+
+MIT. Contributions welcome; small reproducible examples and tests are
+especially helpful.
