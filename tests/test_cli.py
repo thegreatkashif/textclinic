@@ -65,6 +65,36 @@ class CLITests(unittest.TestCase):
         self.assertEqual(p.stdout, b"")
         self.assertIn(b"textclinic:", p.stderr)
 
+
+    def test_scan_streaming_utf8_and_crlf_boundaries(self):
+        # Split a four-byte character and then CRLF across 64 KiB reads.
+        from textclinic import scan
+        from dataclasses import asdict
+
+        data = b"a" * (65536 - 1) + "👩".encode() + b"x" * (65536 - 4) + b"\r\n"
+        data += "\u200b\u00a0".encode()
+        expected = asdict(scan(data.decode(), max_findings=2))
+        expected["truncated"] = True
+        # Convert tuple findings to JSON lists for the comparison.
+        expected = json.loads(json.dumps(expected))
+        stdin = run("scan", "--json", "--max-findings", "2", data=data)
+        self.assertEqual(stdin.returncode, 1)
+        self.assertEqual(json.loads(stdin.stdout), expected)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "large.txt"
+            path.write_bytes(data)
+            file = run("scan", "--json", "--max-findings", "2", str(path))
+            self.assertEqual(file.returncode, 1)
+            self.assertEqual(json.loads(file.stdout), expected)
+            self.assertEqual(path.read_bytes(), data)
+
+    def test_scan_invalid_utf8_after_read_boundary(self):
+        # An incomplete final sequence must not emit a partial report.
+        p = run("scan", "--json", data=b"a" * 65536 + b"\xf0\x9f")
+        self.assertEqual(p.returncode, 2)
+        self.assertEqual(p.stdout, b"")
+        self.assertIn(b"textclinic:", p.stderr)
+
     def test_missing_path(self):
         with tempfile.TemporaryDirectory() as directory:
             p = run("scan", str(Path(directory) / "missing"))
