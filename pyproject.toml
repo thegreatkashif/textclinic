@@ -29,6 +29,12 @@ classifiers = [
 ]
 dependencies = []
 
+[project.urls]
+Homepage = "https://github.com/thegreatkashif/textclinic"
+Repository = "https://github.com/thegreatkashif/textclinic"
+Issues = "https://github.com/thegreatkashif/textclinic/issues"
+Changelog = "https://github.com/thegreatkashif/textclinic/blob/main/CHANGELOG.md"
+
 [project.scripts]
 textclinic = "textclinic.cli:main"
 

@@ -6,6 +6,34 @@ TextClinic is a dependency-free Python 3.10+ library and command-line tool for
 inspecting and cleaning copied text, exported data, documents and model input.
 It runs locally, with no network calls, telemetry or file rewriting.
 
+[![PyPI version](https://img.shields.io/pypi/v/textclinic)](https://pypi.org/project/textclinic/)
+[![Python versions](https://img.shields.io/pypi/pyversions/textclinic)](https://pypi.org/project/textclinic/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
+## See the invisible
+
+Two strings can render almost identically and still produce different results:
+
+```python
+from textclinic import scan, clean, CleanOptions
+
+a = "invoice"
+b = "in\u200bvoice"
+
+assert a != b
+print(scan(b).findings[0].codepoint)   # U+200B
+assert clean(b, CleanOptions(remove_zero_width_space=True)).text == a
+```
+
+TextClinic finds the original character and position first. Cleanup is
+explicit, so you can retain joiners that are meaningful in Persian, other
+writing systems, and emoji. No dependencies, network calls or file rewriting.
+
+**Try the browser companion:** [Unicode playground](docs/index.html)
+(download or open the HTML locally until the public demo is enabled).
+The browser companion runs locally and mirrors the release's scan and cleanup
+operations. For exact file input, use the Python CLI.
+
 ## Why?
 
 Text copied from PDFs, web pages and spreadsheets often contains nonbreaking
@@ -129,8 +157,9 @@ python -m textclinic --version
 The tests cover multilingual scripts and emoji, line positions, finding limits,
 explicit cleanup options, UTF-8 CLI behavior, exit codes and original-file
 preservation. A cross-platform GitHub Actions test matrix is included.
-The first local release was exercised on Linux/Python 3.12; other matrix
-platforms should be verified by CI before claiming support has been tested.
+The package includes a cross-platform test matrix. See the exact workflow
+results in [GitHub Actions](https://github.com/thegreatkashif/textclinic/actions)
+for the tested commit. Browser-companion parity tests are separate.
 
 ## License
 
