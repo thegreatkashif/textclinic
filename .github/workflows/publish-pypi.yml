@@ -1,0 +1,57 @@
+name: Publish TextClinic 0.1.0 to PyPI
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: textclinic-pypi-0.1.0
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'thegreatkashif/textclinic' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7600b346aac26cfc2f1ecebb267791b1a43c627b
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Retrieve and verify exact published assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir dist
+          gh release download v0.1.0 --repo thegreatkashif/textclinic --dir dist --pattern '*.whl' --pattern '*.tar.gz'
+          cd dist
+          printf '%s  %s\n' 9db3beec34c1cfd99a9bc4a84075ff4c9197c195b9337894f3fbd08c17373e9b textclinic-0.1.0-py3-none-any.whl 9377ba10b4fe0115c02c258ac744b704f128736d6c1b6d08fbf8374de2355085 textclinic-0.1.0.tar.gz | sha256sum --check
+      - name: Validate installed distribution
+        run: |
+          python -m pip install twine
+          python -m twine check --strict dist/*
+          python -m pip install --no-deps dist/textclinic-0.1.0-py3-none-any.whl
+          python -m unittest discover -s tests -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-textclinic-distributions
+          path: dist/
+          if-no-files-found: error
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/textclinic/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-textclinic-distributions
+          path: dist/
+      - name: Recheck artifact integrity
+        run: |
+          cd dist
+          printf '%s  %s\n' 9db3beec34c1cfd99a9bc4a84075ff4c9197c195b9337894f3fbd08c17373e9b textclinic-0.1.0-py3-none-any.whl 9377ba10b4fe0115c02c258ac744b704f128736d6c1b6d08fbf8374de2355085 textclinic-0.1.0.tar.gz | sha256sum --check
+      - uses: pypa/gh-action-pypi-publish@release/v1
