@@ -1,4 +1,4 @@
-"""Compare browser engine to the released Python library (run with source/src on PYTHONPATH)."""
+"""Compare the browser engine to the installed Python library."""
 import json, subprocess, random
 from dataclasses import asdict
 from pathlib import Path

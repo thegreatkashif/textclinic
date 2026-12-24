@@ -1,10 +1,10 @@
-name: Publish TextClinic 0.1.0 to PyPI
+name: Publish TextClinic 0.2.0 to PyPI
 on:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: textclinic-pypi-0.1.0
+  group: textclinic-pypi-0.2.0
   cancel-in-progress: false
 jobs:
   verify:
@@ -13,29 +13,38 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 7600b346aac26cfc2f1ecebb267791b1a43c627b
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Retrieve and verify exact published assets
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build exact checked-out revision
         run: |
-          mkdir dist
-          gh release download v0.1.0 --repo thegreatkashif/textclinic --dir dist --pattern '*.whl' --pattern '*.tar.gz'
-          cd dist
-          printf '%s  %s\n' 9db3beec34c1cfd99a9bc4a84075ff4c9197c195b9337894f3fbd08c17373e9b textclinic-0.1.0-py3-none-any.whl 9377ba10b4fe0115c02c258ac744b704f128736d6c1b6d08fbf8374de2355085 textclinic-0.1.0.tar.gz | sha256sum --check
-      - name: Validate installed distribution
-        run: |
-          python -m pip install twine
+          python -m pip install build twine
+          python -c "import tomllib; assert tomllib.load(open('pyproject.toml', 'rb'))['project']['version'] == '0.2.0'"
+          python -m build
           python -m twine check --strict dist/*
-          python -m pip install --no-deps dist/textclinic-0.1.0-py3-none-any.whl
-          python -m unittest discover -s tests -v
+          mkdir verified
+          mv dist verified/
+          cd verified/dist
+          sha256sum textclinic-0.2.0-py3-none-any.whl textclinic-0.2.0.tar.gz > ../SHA256SUMS.txt
+      - name: Validate wheel and source distribution
+        run: |
+          for package in verified/dist/textclinic-0.2.0-py3-none-any.whl verified/dist/textclinic-0.2.0.tar.gz; do
+            envdir="$(mktemp -d)"
+            python -m venv "$envdir"
+            "$envdir/bin/python" -m pip install --no-deps "$package"
+            "$envdir/bin/python" -c "from importlib.metadata import version; import textclinic; assert version('textclinic') == textclinic.__version__ == '0.2.0'"
+            "$envdir/bin/python" -m unittest discover -s tests -v
+            "$envdir/bin/python" tests/compare.py
+            "$envdir/bin/textclinic" --version
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: verified-textclinic-distributions
-          path: dist/
+          path: verified/
           if-no-files-found: error
   publish:
     needs: verify
@@ -49,9 +58,30 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: verified-textclinic-distributions
-          path: dist/
+          path: verified/
       - name: Recheck artifact integrity
-        run: |
-          cd dist
-          printf '%s  %s\n' 9db3beec34c1cfd99a9bc4a84075ff4c9197c195b9337894f3fbd08c17373e9b textclinic-0.1.0-py3-none-any.whl 9377ba10b4fe0115c02c258ac744b704f128736d6c1b6d08fbf8374de2355085 textclinic-0.1.0.tar.gz | sha256sum --check
+        run: cd verified/dist && sha256sum --check ../SHA256SUMS.txt
       - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: verified/dist/
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-textclinic-distributions
+          path: verified/
+      - name: Recheck artifact integrity
+        run: cd verified/dist && sha256sum --check ../SHA256SUMS.txt
+      - name: Create GitHub release for published distributions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          gh release create v0.2.0 --repo thegreatkashif/textclinic --target "$RELEASE_SHA" \
+            --title 'TextClinic 0.2.0' \
+            --notes 'Streaming Unicode scans, an offline browser playground, and improved package discovery. See CHANGELOG.md for details.' \
+            verified/dist/textclinic-0.2.0-py3-none-any.whl verified/dist/textclinic-0.2.0.tar.gz verified/SHA256SUMS.txt

@@ -49,7 +49,7 @@ choose which changes are appropriate.
 
 ## Installation
 
-TextClinic 0.1.0 is available on [PyPI](https://pypi.org/project/textclinic/).
+Install the latest published version from [PyPI](https://pypi.org/project/textclinic/).
 
 ```sh
 python3 -m venv .venv
@@ -59,7 +59,7 @@ textclinic --version
 ```
 
 The same verified wheel and source distribution are available from
-[GitHub releases](https://github.com/thegreatkashif/textclinic/releases/tag/v0.1.0)
+[GitHub releases](https://github.com/thegreatkashif/textclinic/releases)
 for offline installation.
 
 Windows: use `.venv\Scripts\activate` (Command Prompt) or the appropriate
@@ -175,9 +175,13 @@ python -m textclinic --version
 The tests cover multilingual scripts and emoji, line positions, finding limits,
 explicit cleanup options, UTF-8 CLI behavior, exit codes and original-file
 preservation. A cross-platform GitHub Actions test matrix is included.
-The package includes a cross-platform test matrix. See the exact workflow
+See the exact workflow
 results in [GitHub Actions](https://github.com/thegreatkashif/textclinic/actions)
-for the tested commit. Browser-companion parity tests are separate.
+for the tested commit. Browser-companion parity tests use Node.js:
+
+```sh
+python tests/compare.py
+```
 
 ## License
 
