@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 import re
 import unicodedata
@@ -112,6 +113,26 @@ def scan(text: str, *, max_findings: int | None = 1000) -> ScanReport:
     """
     if not isinstance(text, str):
         raise TypeError("text must be a str")
+    return scan_chunks((text,), max_findings=max_findings)
+
+
+def _characters(chunks: Iterable[str]) -> Iterator[str]:
+    for chunk in chunks:
+        if not isinstance(chunk, str):
+            raise TypeError("each chunk must be a str")
+        yield from chunk
+
+
+def scan_chunks(
+    chunks: Iterable[str], *, max_findings: int | None = 1000
+) -> ScanReport:
+    """Scan an iterable of decoded text chunks as one continuous string.
+
+    Chunks are consumed once; empty chunks are allowed. Positions and CRLF
+    handling are identical to scan() on the joined input, but the complete
+    input is never retained. Memory is bounded by the retained findings and
+    the supplied chunk size. A limit of None can retain every finding.
+    """
     if max_findings is not None and (
         isinstance(max_findings, bool)
         or not isinstance(max_findings, int)
@@ -123,7 +144,7 @@ def scan(text: str, *, max_findings: int | None = 1000) -> ScanReport:
     warnings = 0
     line = column = 1
     previous_cr = False
-    for offset, char in enumerate(text):
+    for offset, char in enumerate(_characters(chunks)):
         classification = _classify(char, offset)
         if classification is not None:
             kind, severity = classification

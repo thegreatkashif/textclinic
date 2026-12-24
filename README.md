@@ -61,6 +61,22 @@ assert "👩\u200d💻" in result.text
 The default stores at most 1,000 findings, while counting every match.
 Use `max_findings=None` to store all, or `0` to obtain counts only.
 
+For large files or decoded streams, use `scan_chunks()` to avoid retaining
+the entire input string:
+
+```python
+from textclinic import scan_chunks
+
+with open("large-export.txt", encoding="utf-8", newline="") as source:
+    report = scan_chunks(iter(lambda: source.read(65536), ""), max_findings=100)
+print(report.total, report.warnings)
+```
+
+The report is identical to scanning the joined chunks, including character
+positions across chunk boundaries. Keep `newline=""` to preserve original
+line endings. Memory depends on the chunk size and retained findings, not the
+full input length.
+
 `clean()` returns a new string and a report of changes, never modifies the
 original text. By default it removes an initial run of BOM characters and
 converts CRLF/lone CR to LF. Everything else requires an explicit option.
@@ -76,7 +92,9 @@ textclinic clean --check input.txt
 ```
 
 Use `-` or omit the file path to read UTF-8 from stdin. Output is UTF-8.
-Scan creates no modified text. Clean outputs text on stdout, and optional
+Scan incrementally decodes UTF-8 in 64 KiB blocks and creates no modified
+text, so large exports can be inspected without loading the full file.
+Clean still reads the complete input. Clean outputs text on stdout, and optional
 `--report` outputs machine-readable change counts to stderr. Always redirect
 to a **different** path: the shell can truncate a file before a command runs.
 

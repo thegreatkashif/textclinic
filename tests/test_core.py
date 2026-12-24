@@ -1,6 +1,6 @@
 import unittest
 
-from textclinic import CleanOptions, clean, scan
+from textclinic import CleanOptions, clean, scan, scan_chunks
 
 
 class ScanTests(unittest.TestCase):
@@ -68,6 +68,41 @@ class ScanTests(unittest.TestCase):
     def test_type(self):
         with self.assertRaises(TypeError):
             scan(b"bad")
+
+    def test_streaming_matches_whole_text_at_every_split(self):
+        text = "\ufeffa\r\n👩\u200d💻\u200b\rb\u00a0\u2028c\x00"
+        for limit in (0, 2, None):
+            expected = scan(text, max_findings=limit)
+            for split in range(len(text) + 1):
+                with self.subTest(split=split, limit=limit):
+                    self.assertEqual(
+                        scan_chunks(iter([text[:split], "", text[split:]]),
+                                    max_findings=limit),
+                        expected,
+                    )
+
+    def test_streaming_one_character_chunks(self):
+        text = "\ufeffa\r\n\u200b\r\n\ufeff"
+        self.assertEqual(scan_chunks(iter(text)), scan(text))
+
+    def test_streaming_empty_and_generator(self):
+        self.assertEqual(scan_chunks(iter(["", ""])), scan(""))
+        report = scan_chunks(("\u200b" for _ in range(4000)), max_findings=1)
+        self.assertEqual(report.total, 4000)
+        self.assertEqual(report.warnings, 4000)
+        self.assertEqual(len(report.findings), 1)
+        self.assertTrue(report.truncated)
+
+    def test_streaming_invalid_chunk(self):
+        with self.assertRaises(TypeError):
+            scan_chunks(iter(["a", b"not a string"]))
+
+    def test_streaming_checks_limit_before_consuming(self):
+        def chunks():
+            raise AssertionError("invalid limit should not consume chunks")
+            yield ""
+        with self.assertRaises(ValueError):
+            scan_chunks(chunks(), max_findings=-1)
 
 
 class CleanTests(unittest.TestCase):

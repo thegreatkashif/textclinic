@@ -2,18 +2,39 @@
 from __future__ import annotations
 
 import argparse
+import codecs
 from dataclasses import asdict
 import json
 from pathlib import Path
 import sys
+from typing import BinaryIO
 
 from . import __version__
-from .core import CleanOptions, clean, scan
+from .core import CleanOptions, ScanReport, clean, scan_chunks
 
 
 def _input(path: str) -> str:
     raw = sys.stdin.buffer.read() if path == "-" else Path(path).read_bytes()
     return raw.decode("utf-8", errors="strict")
+
+
+_SCAN_READ_SIZE = 64 * 1024
+
+
+def _scan_stream(source: BinaryIO, max_findings: int) -> ScanReport:
+    # The incremental decoder retains incomplete UTF-8 sequences between reads.
+    blocks = iter(lambda: source.read(_SCAN_READ_SIZE), b"")
+    return scan_chunks(
+        codecs.iterdecode(blocks, "utf-8", errors="strict"),
+        max_findings=max_findings,
+    )
+
+
+def _scan_input(path: str, max_findings: int) -> ScanReport:
+    if path == "-":
+        return _scan_stream(sys.stdin.buffer, max_findings)
+    with Path(path).open("rb") as source:
+        return _scan_stream(source, max_findings)
 
 
 def _write(text: str) -> None:
@@ -57,9 +78,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        text = _input(args.input)
         if args.command == "scan":
-            report = scan(text, max_findings=args.max_findings)
+            report = _scan_input(args.input, args.max_findings)
             if args.json:
                 payload = asdict(report)
                 payload["truncated"] = report.truncated
@@ -78,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
                 or (args.fail_on == "any" and report.total > 0)
             )
         result = clean(
-            text,
+            _input(args.input),
             CleanOptions(
                 normalize_newlines=not args.keep_newlines,
                 remove_leading_bom=not args.keep_bom,
