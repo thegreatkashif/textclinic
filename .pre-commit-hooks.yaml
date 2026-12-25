@@ -1,0 +1,7 @@
+- id: textclinic
+  name: TextClinic Unicode scan
+  description: Inspect UTF-8 text without modifying it (fail on warnings).
+  entry: python -m textclinic.hook
+  language: python
+  types: [text]
+  require_serial: true

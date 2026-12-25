@@ -15,7 +15,7 @@ class CLITests(unittest.TestCase):
     def test_version(self):
         p = run("--version")
         self.assertEqual(p.returncode, 0)
-        self.assertEqual(p.stdout.strip(), b"0.2.0")
+        self.assertEqual(p.stdout.strip(), b"0.3.0")
 
     def test_scan_plain(self):
         p = run("scan", "-", data="سلام नमस्ते".encode())

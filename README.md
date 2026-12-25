@@ -4,11 +4,13 @@
 
 TextClinic is a dependency-free Python 3.10+ library and command-line tool for
 inspecting and cleaning copied text, exported data, documents and model input.
-It runs locally, with no network calls, telemetry or file rewriting.
+It runs locally with no telemetry or required runtime dependencies. File output
+and in-place changes must be requested explicitly.
 
 [![PyPI version](https://img.shields.io/pypi/v/textclinic)](https://pypi.org/project/textclinic/)
 [![Python versions](https://img.shields.io/pypi/pyversions/textclinic)](https://pypi.org/project/textclinic/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+Unicode reference data is separately licensed under [Unicode-3.0](src/textclinic/data/UNICODE-LICENSE.txt).
 
 ## See the invisible
 
@@ -27,12 +29,29 @@ assert clean(b, CleanOptions(remove_zero_width_space=True)).text == a
 
 TextClinic finds the original character and position first. Cleanup is
 explicit, so you can retain joiners that are meaningful in Persian, other
-writing systems, and emoji. No dependencies, network calls or file rewriting.
+writing systems, and emoji. No required dependencies or runtime network calls.
+
+[![Demo: inspect copied text, then selectively remove a zero-width space while preserving Persian and emoji joiners.](docs/assets/textclinic-demo.gif)](https://thegreatkashif.github.io/textclinic/)
 
 **Try the browser companion:** [Live Unicode playground](https://thegreatkashif.github.io/textclinic/).
 For offline use, download [the self-contained HTML](docs/index.html) and open it locally.
-The browser companion runs locally and mirrors the release's scan and cleanup
-operations. For exact file input, use the Python CLI.
+The browser companion runs locally and mirrors the original core scan and
+cleanup operations. Advanced inspection, recipes and file integrations are
+Python/CLI-only. For exact file input, use the Python CLI.
+
+## What is included in 0.3.0
+
+- Opt-in advanced inspection of selected mixed-script, possible-confusable and
+  likely mojibake patterns using licensed Unicode 16.0.0 reference data.
+- Explicit recipes, bounded previews and conservative, reversible repair.
+- Safe file and folder scanning, selected CSV/JSON value cleanup, and explicit
+  output or overwrite modes; existing originals are kept by default.
+- Optional pandas adapter, explicit trusted plugin registry, read-only pre-commit
+  hook and GitHub Action.
+
+See the [complete guide](docs/guide-v0.3.md), [integrations](docs/integrations.md),
+[benchmarks](benchmarks/README.md) and [changelog](CHANGELOG.md). Advanced
+findings are heuristic, not a complete Unicode spoofing or encoding detector.
 
 ## Why?
 
@@ -157,12 +176,13 @@ CRLF counts as one newline. Unicode line and paragraph separators are also
 tracked. Matching is deterministic for the running interpreter's Unicode
 database version (included in scan reports).
 
-A finding does **not** prove a security issue. This library does not detect
-all Unicode spoofing, confusables, encoding corruption, or malicious text,
-and is not a sanitizer for HTML, SQL, shell commands, or filenames.
-Replacement characters and borrowed-script joiners are reported or preserved,
-not guessed back into their original form. It handles strings, not PDF/Word
-containers; extract their text with an appropriate parser first.
+A finding does **not** prove a security issue. The optional advanced scanner
+flags selected mixed-script and possible-confusable patterns, but cannot detect
+all Unicode spoofing, encoding corruption or malicious text. It is not a
+sanitizer for HTML, SQL, shell commands, filenames or spreadsheet formulae.
+The optional repair uses a constrained reversible heuristic; it cannot
+reconstruct lost text. Extract text from PDF/Word containers with an appropriate
+parser first.
 
 ## Development
 
@@ -185,5 +205,5 @@ python tests/compare.py
 
 ## License
 
-MIT. Contributions welcome; small reproducible examples and tests are
+Code: MIT. Bundled Unicode reference data: Unicode-3.0. Contributions welcome; small reproducible examples and tests are
 especially helpful.
