@@ -1,5 +1,7 @@
-include LICENSE README.md CHANGELOG.md
+include LICENSE README.md CHANGELOG.md SECURITY.md CONTRIBUTING.md
+include .pre-commit-hooks.yaml action.yml
 recursive-include tests *.py
-recursive-include docs *.html *.js
-
+recursive-include docs *.html *.js *.md *.gif
 recursive-include examples *.py *.md
+recursive-include benchmarks *.py *.md
+recursive-include src/textclinic/data *.txt

@@ -1,10 +1,10 @@
-name: Publish TextClinic 0.2.0 to PyPI
+name: Publish TextClinic 0.3.0 to PyPI
 on:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: textclinic-pypi-0.2.0
+  group: textclinic-pypi-0.3.0
   cancel-in-progress: false
 jobs:
   verify:
@@ -23,24 +23,51 @@ jobs:
       - name: Build exact checked-out revision
         run: |
           python -m pip install build twine
-          python -c "import tomllib; assert tomllib.load(open('pyproject.toml', 'rb'))['project']['version'] == '0.2.0'"
+          python -c "import tomllib; assert tomllib.load(open('pyproject.toml', 'rb'))['project']['version'] == '0.3.0'"
           python -m build
+          python - <<'PYTHON'
+          from pathlib import Path
+          expected = {"textclinic-0.3.0-py3-none-any.whl", "textclinic-0.3.0.tar.gz"}
+          entries = list(Path("dist").iterdir())
+          assert {entry.name for entry in entries} == expected
+          assert all(entry.is_file() for entry in entries)
+          PYTHON
           python -m twine check --strict dist/*
           mkdir verified
           mv dist verified/
           cd verified/dist
-          sha256sum textclinic-0.2.0-py3-none-any.whl textclinic-0.2.0.tar.gz > ../SHA256SUMS.txt
+          sha256sum textclinic-0.3.0-py3-none-any.whl textclinic-0.3.0.tar.gz > ../SHA256SUMS.txt
       - name: Validate wheel and source distribution
         run: |
-          for package in verified/dist/textclinic-0.2.0-py3-none-any.whl verified/dist/textclinic-0.2.0.tar.gz; do
+          for package in verified/dist/textclinic-0.3.0-py3-none-any.whl verified/dist/textclinic-0.3.0.tar.gz; do
             envdir="$(mktemp -d)"
             python -m venv "$envdir"
             "$envdir/bin/python" -m pip install --no-deps "$package"
-            "$envdir/bin/python" -c "from importlib.metadata import version; import textclinic; assert version('textclinic') == textclinic.__version__ == '0.2.0'"
+            "$envdir/bin/python" -m pip check
+            "$envdir/bin/python" -c "from importlib.metadata import version; from importlib.util import find_spec; import textclinic; assert version('textclinic') == textclinic.__version__ == '0.3.0'; assert find_spec('pandas') is None"
+            "$envdir/bin/python" - <<'PYTHON'
+          from importlib.resources import files
+          from textclinic.advanced import UNICODE_SECURITY_DATA_VERSION, scan_advanced
+          data = files("textclinic").joinpath("data")
+          assert data.joinpath(f"advanced-unicode-{UNICODE_SECURITY_DATA_VERSION}.txt").is_file()
+          assert data.joinpath("UNICODE-LICENSE.txt").is_file()
+          assert scan_advanced("A\u0391").counts == {
+              "mixed-script": 1, "possible-confusable": 1,
+          }
+          PYTHON
             "$envdir/bin/python" -m unittest discover -s tests -v
             "$envdir/bin/python" tests/compare.py
             "$envdir/bin/textclinic" --version
           done
+      - name: Validate optional pandas installation
+        run: |
+          envdir="$(mktemp -d)"
+          python -m venv "$envdir"
+          "$envdir/bin/python" -m pip install "verified/dist/textclinic-0.3.0-py3-none-any.whl[pandas]"
+          "$envdir/bin/python" -m pip check
+          "$envdir/bin/python" -c "from importlib.metadata import version; import pandas, textclinic; assert version('textclinic') == textclinic.__version__ == '0.3.0'"
+          "$envdir/bin/python" -m unittest discover -s tests -v
+          "$envdir/bin/python" tests/compare.py
       - uses: actions/upload-artifact@v4
         with:
           name: verified-textclinic-distributions
@@ -60,7 +87,10 @@ jobs:
           name: verified-textclinic-distributions
           path: verified/
       - name: Recheck artifact integrity
-        run: cd verified/dist && sha256sum --check ../SHA256SUMS.txt
+        run: |
+          cd verified/dist
+          test "$(find . -mindepth 1 -maxdepth 1 -print | wc -l)" -eq 2
+          sha256sum --check --strict ../SHA256SUMS.txt
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: verified/dist/
@@ -75,13 +105,16 @@ jobs:
           name: verified-textclinic-distributions
           path: verified/
       - name: Recheck artifact integrity
-        run: cd verified/dist && sha256sum --check ../SHA256SUMS.txt
+        run: |
+          cd verified/dist
+          test "$(find . -mindepth 1 -maxdepth 1 -print | wc -l)" -eq 2
+          sha256sum --check --strict ../SHA256SUMS.txt
       - name: Create GitHub release for published distributions
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ github.sha }}
         run: |
-          gh release create v0.2.0 --repo thegreatkashif/textclinic --target "$RELEASE_SHA" \
-            --title 'TextClinic 0.2.0' \
-            --notes 'Streaming Unicode scans, an offline browser playground, and improved package discovery. See CHANGELOG.md for details.' \
-            verified/dist/textclinic-0.2.0-py3-none-any.whl verified/dist/textclinic-0.2.0.tar.gz verified/SHA256SUMS.txt
+          gh release create v0.3.0 --repo thegreatkashif/textclinic --target "$RELEASE_SHA" \
+            --title 'TextClinic 0.3.0' \
+            --notes 'Opt-in advanced Unicode inspection, safer explicit cleanup, file scanning and reporting, and optional pandas integrations. See CHANGELOG.md for details and detection limits.' \
+            verified/dist/textclinic-0.3.0-py3-none-any.whl verified/dist/textclinic-0.3.0.tar.gz verified/SHA256SUMS.txt

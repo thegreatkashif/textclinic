@@ -1,0 +1,28 @@
+name: TextClinic Unicode scan
+description: Read-only Unicode inspection of selected UTF-8 files.
+inputs:
+  paths:
+    description: Newline-separated paths relative to the caller workspace (no glob expansion).
+    required: true
+  fail-on:
+    description: Failure threshold (warning, any, or never).
+    default: warning
+    required: false
+  max-findings:
+    description: Maximum findings displayed per file.
+    default: '1000'
+    required: false
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - shell: bash
+      env:
+        PYTHONPATH: ${{ github.action_path }}/src
+        TEXTCLINIC_PATHS: ${{ inputs.paths }}
+        TEXTCLINIC_FAIL_ON: ${{ inputs.fail-on }}
+        TEXTCLINIC_MAX_FINDINGS: ${{ inputs.max-findings }}
+        PYTHONDONTWRITEBYTECODE: '1'
+      run: python -P -m textclinic.hook --paths-env --fail-on="$TEXTCLINIC_FAIL_ON" --max-findings="$TEXTCLINIC_MAX_FINDINGS"
