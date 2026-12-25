@@ -29,6 +29,8 @@ TextClinic finds the original character and position first. Cleanup is
 explicit, so you can retain joiners that are meaningful in Persian, other
 writing systems, and emoji. No dependencies, network calls or file rewriting.
 
+[![Demo: inspect copied text, then selectively remove a zero-width space while preserving Persian and emoji joiners.](docs/assets/textclinic-demo.gif)](https://thegreatkashif.github.io/textclinic/)
+
 **Try the browser companion:** [Live Unicode playground](https://thegreatkashif.github.io/textclinic/).
 For offline use, download [the self-contained HTML](docs/index.html) and open it locally.
 The browser companion runs locally and mirrors the release's scan and cleanup
