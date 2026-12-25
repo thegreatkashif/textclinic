@@ -5,11 +5,13 @@ import os
 from pathlib import Path
 import stat
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from textclinic import CleanOptions, clean, scan
 from textclinic.files import FileError, clean_file, iter_files, scan_file
+from textclinic.files import _opened_matches, _open_source, _source, _unchanged
 
 
 class FilesTests(unittest.TestCase):
@@ -331,3 +333,57 @@ class FilesTests(unittest.TestCase):
             clean_file(source, dry_run=True, recipe=recipe, max_output_bytes=7)
         result = clean_file(source, dry_run=True, recipe=recipe, max_output_bytes=8)
         self.assertEqual(result.bytes_written, 8)
+
+
+    def test_windows_path_and_descriptor_ctime_can_differ(self):
+        source = self.put("untouched.txt", "unchanged")
+        path, info = _source(source)
+        # Model CPython's documented Windows lstat/fstat ctime divergence,
+        # keeping the real local file identifier and other metadata equal.
+        opened = SimpleNamespace(
+            st_mode=info.st_mode, st_dev=info.st_dev, st_ino=info.st_ino,
+            st_size=info.st_size, st_mtime_ns=info.st_mtime_ns,
+            st_ctime_ns=info.st_ctime_ns + 100,
+            st_nlink=info.st_nlink,
+            st_birthtime_ns=getattr(info, "st_birthtime_ns", None),
+        )
+        with patch("textclinic.files._WINDOWS", True):
+            with patch("textclinic.files.os.fstat", return_value=opened):
+                with _open_source(path, info) as stream:
+                    self.assertEqual(stream.read(), b"unchanged")
+
+    def test_windows_opened_match_still_requires_real_identity(self):
+        fields = dict(st_dev=11, st_ino=29, st_size=8, st_mtime_ns=1010,
+                      st_ctime_ns=1000, st_birthtime_ns=1000,
+                      st_mode=stat.S_IFREG | 0o600, st_nlink=1)
+        by_path = SimpleNamespace(**fields)
+        by_fd = SimpleNamespace(**{**fields, "st_ctime_ns": 1200})
+        with patch("textclinic.files._WINDOWS", True):
+            self.assertTrue(_opened_matches(by_path, by_fd))
+            for field, value in (("st_dev", 12), ("st_ino", 30),
+                                 ("st_ino", 0), ("st_size", 9),
+                                 ("st_mtime_ns", 1011), ("st_birthtime_ns", 1001)):
+                with self.subTest(field=field, value=value):
+                    other = SimpleNamespace(**{**vars(by_fd), field: value})
+                    self.assertFalse(_opened_matches(by_path, other))
+            del by_path.st_birthtime_ns
+            del by_fd.st_birthtime_ns
+            self.assertTrue(_opened_matches(by_path, by_fd))
+            by_path.st_ino = by_fd.st_ino = 0
+            self.assertFalse(_opened_matches(by_path, by_fd))
+        with patch("textclinic.files._WINDOWS", False):
+            self.assertFalse(_opened_matches(by_path, by_fd))  # POSIX ctime retained.
+
+    def test_same_api_path_checks_still_detect_metadata_and_link_changes(self):
+        source = self.put("snapshot.txt", "untouched")
+        path, info = _source(source)
+        fields = dict(st_dev=info.st_dev, st_ino=info.st_ino,
+                      st_size=info.st_size, st_mtime_ns=info.st_mtime_ns,
+                      st_ctime_ns=info.st_ctime_ns, st_mode=info.st_mode,
+                      st_nlink=info.st_nlink)
+        for field, value in (("st_ctime_ns", info.st_ctime_ns + 100),
+                             ("st_nlink", info.st_nlink + 1)):
+            newer = SimpleNamespace(**{**fields, field: value})
+            with patch("textclinic.files._check_path", return_value=newer):
+                with self.assertRaisesRegex(FileError, "source changed"):
+                    _unchanged(path, info)

@@ -23,6 +23,7 @@ SUPPORTED_SUFFIXES = frozenset({".txt", ".md", ".log", ".csv", ".json"})
 DEFAULT_MAX_DOCUMENT_BYTES = 8 * 1024 * 1024
 DEFAULT_CHUNK_SIZE = 65536
 DEFAULT_MAX_OUTPUT_BYTES = 16 * 1024 * 1024
+_WINDOWS = os.name == "nt"
 
 
 class FileError(ValueError):
@@ -88,7 +89,30 @@ def _source(path: str | os.PathLike[str]) -> tuple[Path, os.stat_result]:
 
 
 def _identity(info: os.stat_result) -> tuple[int, ...]:
-    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+    # Compare snapshots made by the same API (lstat to lstat). Keep the
+    # metadata timestamp, mode and link count for pre-publication checks.
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns,
+            info.st_ctime_ns, info.st_mode, info.st_nlink)
+
+
+def _opened_matches(info: os.stat_result, opened: os.stat_result) -> bool:
+    """Compare path metadata with the just-opened descriptor safely."""
+    if not _WINDOWS:
+        return _identity(info) == _identity(opened)
+
+    # CPython on Windows may expose creation time from lstat() but metadata
+    # change time from fstat() in st_ctime_ns (python/cpython#157671).
+    # Match the actual file identity and content metadata; birth time is
+    # stable across both APIs on Python versions which expose it.
+    if not info.st_ino or not opened.st_ino:
+        return False  # no reliable file identifier: fail closed
+    path_key = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+    fd_key = (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns)
+    if path_key != fd_key:
+        return False
+    path_birth = getattr(info, "st_birthtime_ns", None)
+    fd_birth = getattr(opened, "st_birthtime_ns", None)
+    return path_birth is None or fd_birth is None or path_birth == fd_birth
 
 
 def _open_source(source: Path, info: os.stat_result) -> BinaryIO:
@@ -96,8 +120,13 @@ def _open_source(source: Path, info: os.stat_result) -> BinaryIO:
                  getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0))
     try:
         opened = os.fstat(fd)
-        if not stat.S_ISREG(opened.st_mode) or _identity(opened) != _identity(info):
+        if (not stat.S_ISREG(opened.st_mode) or _is_link(opened)
+                or not _opened_matches(info, opened)):
             raise FileError("source changed while opening")
+        # On Windows the cross-API check cannot compare ctime, but the
+        # path-to-path snapshot can. Also recheck link status and all parent
+        # components after opening, before exposing the descriptor.
+        _unchanged(source, info)
         return os.fdopen(fd, "rb")
     except BaseException:
         os.close(fd)
