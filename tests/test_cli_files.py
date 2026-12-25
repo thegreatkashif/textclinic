@@ -27,23 +27,26 @@ class FileCLITests(unittest.TestCase):
         return path
 
     def test_single_explicit_output_dry_run_and_no_clobber(self):
-        source = self.file("plain.txt", b"private\r\n")
+        content = b"TEXTCLINIC_TEST_CONTENT_7C20"
+        source = self.file("plain.txt", content + b"\r\n")
         destination = self.output.with_suffix(".txt")
         p = run("clean", str(source), "--dry-run", "--output", str(destination), "--json")
         self.assertEqual(p.returncode, 0, p.stderr)
         report = json.loads(p.stdout)
         self.assertTrue(report["dry_run"])
         self.assertTrue(report["changed"])
-        self.assertEqual(report["output_bytes"], len(b"private\n"))
-        self.assertNotIn(b"private", p.stdout + p.stderr)
+        self.assertEqual(report["output_bytes"], len(content + b"\n"))
+        self.assertEqual(report["source"], str(source))
+        self.assertEqual(report["destination"], str(destination))
+        self.assertNotIn(content, p.stdout + p.stderr)
         self.assertFalse(destination.exists())
         p = run("clean", str(source), "--output", str(destination), "--json")
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual(destination.read_bytes(), b"private\n")
-        self.assertEqual(source.read_bytes(), b"private\r\n")
+        self.assertEqual(destination.read_bytes(), content + b"\n")
+        self.assertEqual(source.read_bytes(), content + b"\r\n")
         p = run("clean", str(source), "--output", str(destination))
         self.assertEqual(p.returncode, 2)
-        self.assertEqual(destination.read_bytes(), b"private\n")
+        self.assertEqual(destination.read_bytes(), content + b"\n")
 
     def test_in_place_is_explicit(self):
         source = self.file("plain.txt", b"abc\r\n")
