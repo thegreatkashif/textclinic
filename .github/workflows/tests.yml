@@ -11,6 +11,13 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python: ["3.10", "3.12", "3.14"]
+        # Test both macOS architectures; avoid relying solely on the ARM64 pool.
+        exclude:
+          - os: macos-latest
+            python: "3.12"
+        include:
+          - os: macos-15-intel
+            python: "3.12"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
