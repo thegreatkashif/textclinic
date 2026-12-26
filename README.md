@@ -9,8 +9,8 @@ and in-place changes must be requested explicitly.
 
 [![PyPI version](https://img.shields.io/pypi/v/textclinic)](https://pypi.org/project/textclinic/)
 [![Python versions](https://img.shields.io/pypi/pyversions/textclinic)](https://pypi.org/project/textclinic/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-Unicode reference data is separately licensed under [Unicode-3.0](src/textclinic/data/UNICODE-LICENSE.txt).
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/thegreatkashif/textclinic/blob/main/LICENSE)
+Unicode reference data is separately licensed under [Unicode-3.0](https://github.com/thegreatkashif/textclinic/blob/main/src/textclinic/data/UNICODE-LICENSE.txt).
 
 ## See the invisible
 
@@ -31,10 +31,10 @@ TextClinic finds the original character and position first. Cleanup is
 explicit, so you can retain joiners that are meaningful in Persian, other
 writing systems, and emoji. No required dependencies or runtime network calls.
 
-[![Demo: inspect copied text, then selectively remove a zero-width space while preserving Persian and emoji joiners.](docs/assets/textclinic-demo.gif)](https://thegreatkashif.github.io/textclinic/)
+[![Demo: inspect copied text, then selectively remove a zero-width space while preserving Persian and emoji joiners.](https://raw.githubusercontent.com/thegreatkashif/textclinic/main/docs/assets/textclinic-demo.gif)](https://thegreatkashif.github.io/textclinic/)
 
 **Try the browser companion:** [Live Unicode playground](https://thegreatkashif.github.io/textclinic/).
-For offline use, download [the self-contained HTML](docs/index.html) and open it locally.
+For offline use, download [the self-contained HTML](https://raw.githubusercontent.com/thegreatkashif/textclinic/main/docs/index.html) and open it locally.
 The browser companion runs locally and mirrors the original core scan and
 cleanup operations. Advanced inspection, recipes and file integrations are
 Python/CLI-only. For exact file input, use the Python CLI.
@@ -49,8 +49,8 @@ Python/CLI-only. For exact file input, use the Python CLI.
 - Optional pandas adapter, explicit trusted plugin registry, read-only pre-commit
   hook and GitHub Action.
 
-See the [complete guide](docs/guide-v0.3.md), [integrations](docs/integrations.md),
-[benchmarks](benchmarks/README.md) and [changelog](CHANGELOG.md). Advanced
+See the [complete guide](https://github.com/thegreatkashif/textclinic/blob/main/docs/guide-v0.3.md), [integrations](https://github.com/thegreatkashif/textclinic/blob/main/docs/integrations.md),
+[benchmarks](https://github.com/thegreatkashif/textclinic/blob/main/benchmarks/README.md) and [changelog](https://github.com/thegreatkashif/textclinic/blob/main/CHANGELOG.md). Advanced
 findings are heuristic, not a complete Unicode spoofing or encoding detector.
 
 ## Why?
@@ -141,9 +141,14 @@ textclinic clean --check input.txt
 Use `-` or omit the file path to read UTF-8 from stdin. Output is UTF-8.
 Scan incrementally decodes UTF-8 in 64 KiB blocks and creates no modified
 text, so large exports can be inspected without loading the full file.
-Clean still reads the complete input. Clean outputs text on stdout, and optional
-`--report` outputs machine-readable change counts to stderr. Always redirect
+Ordinary `clean` writes text on stdout and reads the complete input; optional
+`--report` writes machine-readable change counts to stderr. Always redirect
 to a **different** path: the shell can truncate a file before a command runs.
+For large plain-text files, use an explicit file output with streamable cleanup
+options. For example, `textclinic clean input.txt --zero-width-space --output cleaned.txt`
+processes incrementally and keeps the original. Operations such as NFC
+normalization and CSV/JSON cleanup may require a bounded whole document; see
+the complete guide for limits and preview options.
 
 | Clean flag | Operation | Default |
 |---|---|---|
