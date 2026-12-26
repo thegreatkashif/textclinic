@@ -2,6 +2,8 @@
 
 **Find invisible Unicode characters. Clean text without losing its language.**
 
+Created by **Mohammad Kashif Rather**.
+
 TextClinic is a dependency-free Python 3.10+ library and command-line tool for
 inspecting and cleaning copied text, exported data, documents and model input.
 It runs locally with no telemetry or required runtime dependencies. File output
